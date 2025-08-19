@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>IG Grup Paylaşımları</title>
+    <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700&display=swap" rel="stylesheet" />
+    <style>
+        body{font-family:'Poppins',sans-serif;background:linear-gradient(135deg,#0a0a0a,#111,#0b0b0b,#000);background-size:300% 300%;animation:grad 15s ease infinite;color:#eee;min-height:100vh}
+        @keyframes grad{0%{background-position:0% 50%}50%{background-position:100% 50%}100%{background-position:0% 50%}}
+        .card{background:linear-gradient(180deg,rgba(34,34,34,.9),rgba(18,18,18,.9));backdrop-filter:blur(4px);border:1px solid rgba(255,255,255,.06);box-shadow:0 10px 30px -15px rgba(0,0,0,.7);border-radius:16px}
+        .input,.select,.btn{background:rgba(30,30,30,.95);border:1px solid rgba(255,255,255,.06);border-radius:12px;padding:.75rem 1rem}
+        .input:focus,.select:focus{outline:none;box-shadow:0 0 0 3px rgba(120,120,120,.2)}
+        .btn{background:linear-gradient(90deg,#2b2b2b,#1a1a1a);transition:transform .15s ease,box-shadow .15s ease}
+        .btn:hover{transform:translateY(-1px);box-shadow:0 12px 20px -12px rgba(255,255,255,.15)}
+        
+        /* Responsive buton boyutları */
+        @media (max-width: 640px) {
+            .btn { padding: 0.75rem 1rem; font-size: 0.875rem; }
+            .btn-container { width: 100%; }
+            .btn-container .btn { width: 100%; margin-bottom: 0.5rem; }
+            
+            /* Mobil menü animasyonu */
+            #mobileMenu {
+                transition: all 0.3s ease-in-out;
+                transform-origin: top;
+            }
+            
+            #mobileMenu.hidden {
+                transform: scaleY(0);
+                opacity: 0;
+            }
+            
+            #mobileMenu.block {
+                transform: scaleY(1);
+                opacity: 1;
+            }
+        }
+        @media (min-width: 641px) {
+            .btn { padding: 0.75rem 1rem; font-size: 1rem; }
+            .btn-container { width: auto; }
+            .btn-container .btn { width: auto; margin-bottom: 0; }
+        }
+        
+        /* Hamburger buton stilleri */
+        #hamburgerBtn {
+            background: linear-gradient(90deg, #2b2b2b, #1a1a1a);
+            border: 1px solid rgba(255,255,255,.06);
+            border-radius: 12px;
+            transition: all 0.2s ease;
+        }
+        
+        #hamburgerBtn:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 8px 15px -8px rgba(255,255,255,.2);
+        }
+        .chip{display:inline-flex;align-items:center;gap:.4rem;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.06);padding:.35rem .6rem;border-radius:999px}
+        .avatar{width:64px;height:64px;border-radius:50%;object-fit:cover;border:1px solid rgba(255,255,255,.08)}
+    </style>
+    <script>
+        async function fetchResults(e){
+            e.preventDefault();
+            const form=new FormData(e.target);
+            const payload=new URLSearchParams();
+            for(const [k,v] of form.entries()) payload.append(k,v);
+            
+            try {
+                const res=await fetch('/get_data',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:payload.toString()});
+                const data=await res.json();
+                if(data.error){
+                    alert((data.error||'Hata') + (data.details? ('\n'+data.details):''));
+                    return;
+                }
+                renderResults(data);
+            } catch (error) {
+                console.error('İstek hatası:', error);
+                alert('Sunucu ile bağlantı hatası oluştu. Lütfen tekrar deneyin.');
+            }
+        }
+        function renderResults(data){
+            const wrap=document.getElementById('results');
+            wrap.innerHTML='';
+            
+            // Sonuç kontrolü
+            if (!data.results || data.results.length === 0) {
+                showNoResultsModal();
+                return;
+            }
+            
+            const header=document.createElement('div');
+            header.className='mb-4 flex flex-wrap gap-2 items-center';
+            header.innerHTML=`<span class="chip">Tarih: ${data.date_str}</span>
+                <a class="btn text-sm px-3 py-2 inline-block" href="/">Yeni arama</a>
+                <button class="btn text-sm px-3 py-2" onclick="copyUsernames()">Kullanıcı Adlarını Kopyala</button>`;
+            wrap.appendChild(header);
+            const list=document.createElement('div');
+            list.className='grid gap-3';
+            (data.results||[]).forEach(r=>{
+                const card=document.createElement('div');
+                card.className='card p-4 flex items-center gap-4';
+                const img=document.createElement('img');
+                img.className='avatar';
+                img.src=`/profile_picture?url=${encodeURIComponent(r.profile_picture)}`;
+                img.onerror=()=>{img.style.display='none'};
+                const info=document.createElement('div');
+                info.className='flex-1';
+                info.innerHTML=`<div class='font-semibold'>${r.username}</div>
+                    <div class='text-gray-400 text-sm'>${r.item_date_str}</div>
+                    <div class='mt-2'><a class='btn inline-block text-sm px-3 py-2' href='https://www.instagram.com/p/${r.short_code}' target='_blank'>Paylaşımı Gör</a></div>`;
+                card.appendChild(img);card.appendChild(info);list.appendChild(card);
+            });
+            wrap.appendChild(list);
+            window.__lastUsernames=(data.results||[]).map(r=>r.username);
+        }
+        
+        function showNoResultsModal() {
+            const modal = document.getElementById('noResultsModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+        
+        function closeNoResultsModal() {
+            const modal = document.getElementById('noResultsModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+        function copyUsernames(){
+            const names=(window.__lastUsernames||[]).join('\n');
+            const ta=document.createElement('textarea');
+            ta.value=names;document.body.appendChild(ta);ta.select();document.execCommand('copy');document.body.removeChild(ta);
+            alert('Kullanıcı adları kopyalandı!');
+        }
+    </script>
+    </head>
+<body class="px-4 py-8">
+    <div class="max-w-3xl mx-auto mb-4">
+        <!-- Hamburger menü (sadece mobilde görünür) -->
+        <div class="flex justify-end sm:hidden mb-2">
+            <button id="hamburgerBtn" class="btn px-3 py-2" onclick="toggleHamburgerMenu()">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"></path>
+                </svg>
+            </button>
+        </div>
+        
+        <!-- Mobil menü (varsayılan gizli) -->
+        <div id="mobileMenu" class="hidden sm:hidden mb-4">
+            <div class="flex flex-col gap-2 btn-container">
+                <button class="btn px-4 py-2 text-sm" onclick="openProxy()">Proxy Ayarla</button>
+                <button class="btn px-4 py-2 text-sm" onclick="openLogin()">Giriş Yap</button>
+                <button class="btn px-4 py-2 text-sm bg-green-600 hover:bg-green-700" onclick="window.open('https://kontrol.pythonanywhere.com', '_blank')">Yorum Kontrol</button>
+                <button class="btn px-4 py-2 text-sm bg-purple-600 hover:bg-purple-700" onclick="window.open('https://begenikontrol.pythonanywhere.com', '_blank')">Beğeni Kontrol</button>
+            </div>
+        </div>
+        
+        <!-- Masaüstü menü (sadece büyük ekranlarda görünür) -->
+        <div class="hidden sm:block">
+            <div class="flex flex-row gap-2 justify-end btn-container">
+                <button class="btn px-4 py-2 text-base" onclick="openProxy()">Proxy Ayarla</button>
+                <button class="btn px-4 py-2 text-base" onclick="openLogin()">Giriş Yap</button>
+                <button class="btn px-4 py-2 text-base bg-green-600 hover:bg-green-700" onclick="window.open('https://kontrol.pythonanywhere.com', '_blank')">Yorum Kontrol</button>
+                <button class="btn px-4 py-2 text-base bg-purple-600 hover:bg-purple-700" onclick="window.open('https://begenikontrol.pythonanywhere.com', '_blank')">Beğeni Kontrol</button>
+            </div>
+        </div>
+    </div>
+    <div class="max-w-3xl mx-auto card p-6">
+        <h2 class="text-2xl font-bold mb-1 text-gray-200">Grup ve Tarih Seçin</h2>
+        <p class="text-gray-400 mb-6">Hangi postları alacağınızı belirtin. Tüm işlemler AJAX ile yapılır.</p>
+        <form class="grid gap-4 md:grid-cols-2" onsubmit="fetchResults(event)">
+            <div class="md:col-span-2">
+                <label class="block text-gray-300 mb-1">Grup Seçiniz</label>
+                <select id="groupSelect" name="group" class="select w-full">
+                    <option value="">Grup seçin...</option>
+                    <option value="loading" disabled>Gruplar yükleniyor...</option>
+                </select>
+                <button type="button" onclick="refreshGroups()" class="mt-2 text-sm text-blue-400 hover:text-blue-300">
+                    🔄 Grupları Yenile
+                </button>
+            </div>
+            <div>
+                <label class="block text-gray-300 mb-1">Maksimum kaç post?</label>
+                <input name="max" class="input w-full" placeholder="20" />
+            </div>
+            <div>
+                <label class="block text-gray-300 mb-1">Tarih</label>
+                <input type="date" name="date" required class="input w-full" />
+            </div>
+            <div>
+                <label class="block text-gray-300 mb-1">Saat</label>
+                <input type="time" name="time" required class="input w-full" />
+            </div>
+            <div class="md:col-span-2">
+                <button class="btn w-full py-3">Başla</button>
+            </div>
+        </form>
+    </div>
+    <div id="results" class="max-w-3xl mx-auto mt-6"></div>
+
+    <!-- Login Modal -->
+    <div id="loginModal" class="fixed inset-0 hidden items-center justify-center z-50">
+        <div class="absolute inset-0 bg-black bg-opacity-70" onclick="closeLogin()"></div>
+        <div class="relative max-w-md mx-auto card p-6 z-10 w-11/12">
+            <div class="flex items-start justify-between mb-4">
+                <h2 class="text-xl font-bold text-gray-200">Giriş Yap</h2>
+                <button class="btn px-3 py-1 text-sm" onclick="closeLogin()" type="button">Kapat</button>
+            </div>
+            <p class="text-gray-400 mb-4">Hesabınızla giriş yapın. İşlem AJAX ile yapılır.</p>
+            <form class="grid gap-4" onsubmit="doLogin(event)">
+                <div>
+                    <label class="block text-gray-300 mb-1">Kullanıcı Adı</label>
+                    <input name="kullanici_adi" class="input w-full" />
+                </div>
+                <div>
+                    <label class="block text-gray-300 mb-1">Şifre</label>
+                    <input type="password" name="sifre" class="input w-full" />
+                </div>
+                <button class="btn w-full py-3">Giriş Yap</button>
+            </form>
+        </div>
+    </div>
+    <!-- Proxy Modal -->
+    <div id="proxyModal" class="fixed inset-0 hidden items-center justify-center z-50">
+        <div class="absolute inset-0 bg-black bg-opacity-70" onclick="closeProxy()"></div>
+        <div class="relative max-w-md mx-auto card p-6 z-10 w-11/12">
+            <div class="flex items-start justify-between mb-4">
+                <h2 class="text-xl font-bold text-gray-200">Proxy Ayarları</h2>
+                <button class="btn px-3 py-1 text-sm" onclick="closeProxy()" type="button">Kapat</button>
+            </div>
+            <form class="grid gap-4" onsubmit="saveProxy(event)">
+                <label class="inline-flex items-center gap-2"><input type="checkbox" id="px_enabled"> <span>Etkin</span></label>
+                <div>
+                    <label class="block text-gray-300 mb-1">Tür</label>
+                    <select id="px_scheme" class="select w-full">
+                        <option value="http">HTTP</option>
+                        <option value="https">HTTPS</option>
+                        <option value="socks5">SOCKS5</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-gray-300 mb-1">Host</label>
+                    <input id="px_host" class="input w-full" placeholder="proxy.example.com" />
+                </div>
+                <div>
+                    <label class="block text-gray-300 mb-1">Port</label>
+                    <input id="px_port" class="input w-full" placeholder="8080" />
+                </div>
+                <div>
+                    <label class="block text-gray-300 mb-1">Kullanıcı Adı (ops.)</label>
+                    <input id="px_user" class="input w-full" />
+                </div>
+                <div>
+                    <label class="block text-gray-300 mb-1">Parola (ops.)</label>
+                    <input id="px_pass" class="input w-full" type="password" />
+                </div>
+                <button class="btn w-full py-3">Kaydet</button>
+            </form>
+        </div>
+    </div>
+    
+    <!-- Sonuç Bulunamadı Modal -->
+    <div id="noResultsModal" class="fixed inset-0 hidden items-center justify-center z-50">
+        <div class="absolute inset-0 bg-black bg-opacity-70" onclick="closeNoResultsModal()"></div>
+        <div class="relative max-w-md mx-auto card p-6 z-10 w-11/12">
+            <div class="flex items-start justify-between mb-4">
+                <h2 class="text-xl font-bold text-gray-200">Sonuç Bulunamadı</h2>
+                <button class="btn px-3 py-1 text-sm" onclick="closeNoResultsModal()" type="button">Kapat</button>
+            </div>
+            <div class="text-center">
+                <div class="text-6xl mb-4">😕</div>
+                <p class="text-gray-300 mb-4">Seçilen tarih ve saatte herhangi bir paylaşım bulunamadı.</p>
+                <div class="text-sm text-gray-400 mb-6">
+                    <p>Olası nedenler:</p>
+                    <ul class="mt-2 space-y-1">
+                        <li>• Seçilen tarihte paylaşım yapılmamış</li>
+                        <li>• Saat aralığı yanlış olabilir</li>
+                        <li>• Grup seçimi hatalı olabilir</li>
+                        <li>• Instagram API sınırlaması</li>
+                    </ul>
+                </div>
+                <div class="flex gap-3">
+                    <button class="btn flex-1" onclick="closeNoResultsModal()">Tamam</button>
+                    <button class="btn flex-1 bg-blue-600 hover:bg-blue-700" onclick="closeNoResultsModal(); document.querySelector('form').reset();">Yeni Arama</button>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        function openLogin(){
+            const m=document.getElementById('loginModal');
+            m.classList.remove('hidden');
+            m.classList.add('flex');
+        }
+        function closeLogin(){
+            const m=document.getElementById('loginModal');
+            m.classList.add('hidden');
+            m.classList.remove('flex');
+        }
+        async function doLogin(e){
+            e.preventDefault();
+            const form=new FormData(e.target);
+            const res=await fetch('/giris_yaps',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams([...form]).toString()});
+            const data=await res.json();
+            if(data.ok){
+                alert(data.message||'Giriş tamamlandı');
+                closeLogin();
+            }else{
+                alert(data.error||'Giriş başarısız');
+            }
+        }
+        function openProxy(){
+            const m=document.getElementById('proxyModal');
+            m.classList.remove('hidden');
+            m.classList.add('flex');
+            // mevcut ayarları yükle
+            fetch('/current_proxy').then(r=>r.json()).then(cfg=>{
+                document.getElementById('px_enabled').checked=!!cfg.enabled;
+                document.getElementById('px_scheme').value=cfg.scheme||'http';
+                document.getElementById('px_host').value=cfg.host||'';
+                document.getElementById('px_port').value=cfg.port||'';
+                document.getElementById('px_user').value=cfg.username||'';
+                document.getElementById('px_pass').value='';
+            }).catch(()=>{});
+        }
+        function closeProxy(){
+            const m=document.getElementById('proxyModal');
+            m.classList.add('hidden');
+            m.classList.remove('flex');
+        }
+        async function saveProxy(e){
+            e.preventDefault();
+            const enabled=document.getElementById('px_enabled').checked;
+            const scheme=document.getElementById('px_scheme').value;
+            const host=document.getElementById('px_host').value;
+            const port=document.getElementById('px_port').value;
+            const username=document.getElementById('px_user').value;
+            const password=document.getElementById('px_pass').value;
+            const params=new URLSearchParams({enabled,scheme,host,port,username,password});
+            const r=await fetch('/set_proxy',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:params});
+            const data=await r.json();
+            if(data.ok){
+                alert('Proxy ayarlandı');
+                closeProxy();
+            }else{
+                alert(data.error||'Proxy kaydedilemedi');
+            }
+        }
+        
+        // Grup listesini yükleyen fonksiyonlar
+        async function loadGroups() {
+            try {
+                const response = await fetch('/get_groups');
+                const data = await response.json();
+                
+                if (data.error) {
+                    console.error('Grup yükleme hatası:', data.error);
+                    return;
+                }
+                
+                const groupSelect = document.getElementById('groupSelect');
+                groupSelect.innerHTML = '<option value="">Grup seçin...</option>';
+                
+                if (data.groups && data.groups.length > 0) {
+                    data.groups.forEach(group => {
+                        const option = document.createElement('option');
+                        option.value = group.thread_id;
+                        option.textContent = `${group.thread_title} (${group.users_count} üye)`;
+                        groupSelect.appendChild(option);
+                    });
+                } else {
+                    groupSelect.innerHTML = '<option value="">Grup bulunamadı</option>';
+                }
+            } catch (error) {
+                console.error('Grup yükleme hatası:', error);
+                const groupSelect = document.getElementById('groupSelect');
+                groupSelect.innerHTML = '<option value="">Grup yüklenemedi</option>';
+            }
+        }
+        
+        async function refreshGroups() {
+            const groupSelect = document.getElementById('groupSelect');
+            groupSelect.innerHTML = '<option value="">Grup seçin...</option><option value="loading" disabled>Gruplar yenileniyor...</option>';
+            
+            try {
+                const response = await fetch('/refresh_groups', { method: 'POST' });
+                const data = await response.json();
+                
+                if (data.error) {
+                    alert('Grup yenileme hatası: ' + data.error);
+                    return;
+                }
+                
+                alert(data.message || 'Gruplar başarıyla yenilendi!');
+                await loadGroups();
+            } catch (error) {
+                console.error('Grup yenileme hatası:', error);
+                alert('Grup yenileme hatası!');
+                await loadGroups();
+            }
+        }
+        
+        // Hamburger menü toggle fonksiyonu
+        function toggleHamburgerMenu() {
+            const mobileMenu = document.getElementById('mobileMenu');
+            const hamburgerBtn = document.getElementById('hamburgerBtn');
+            
+            if (mobileMenu.classList.contains('hidden')) {
+                // Menüyü aç
+                mobileMenu.classList.remove('hidden');
+                mobileMenu.classList.add('block');
+                // Hamburger ikonunu X yap
+                hamburgerBtn.innerHTML = `
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                    </svg>
+                `;
+            } else {
+                // Menüyü kapat
+                mobileMenu.classList.add('hidden');
+                mobileMenu.classList.remove('block');
+                // X ikonunu hamburger yap
+                hamburgerBtn.innerHTML = `
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"></path>
+                    </svg>
+                `;
+            }
+        }
+        
+        // Sayfa yüklendiğinde grupları otomatik yükle
+        document.addEventListener('DOMContentLoaded', function() {
+            loadGroups();
+        });
+    </script>
+</body>
+</html>
